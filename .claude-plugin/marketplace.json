@@ -1,0 +1,14 @@
+{
+  "name": "playerjohnson-portfolio",
+  "description": "Anthony Johnson's personal portfolio marketplace: safety and workflow plugins for Claude Code across the SaaS + infra repos.",
+  "owner": { "name": "Anthony Johnson" },
+  "plugins": [
+    {
+      "name": "portfolio-safety",
+      "source": "./plugins/portfolio-safety",
+      "category": "security",
+      "tags": ["secrets", "rls", "migrations", "git", "hooks"],
+      "strict": true
+    }
+  ]
+}

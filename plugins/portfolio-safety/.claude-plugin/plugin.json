@@ -1,0 +1,10 @@
+{
+  "name": "portfolio-safety",
+  "version": "1.0.0",
+  "description": "Deterministic safety hooks for the portfolio: block secrets in writes/commits, verify the working tree and next migration number at session start, and require RLS on new Supabase tables.",
+  "author": { "name": "Anthony Johnson" },
+  "homepage": "https://github.com/playerjohnson/claude-portfolio-marketplace",
+  "repository": "https://github.com/playerjohnson/claude-portfolio-marketplace",
+  "license": "MIT",
+  "keywords": ["hooks", "security", "secrets", "supabase", "rls", "migrations"]
+}
