@@ -1,0 +1,69 @@
+# merge-gate (reusable) — playerjohnson/claude-portfolio-marketplace
+#
+# Classifies PRs against the consumer repo's .github/merge-policy.yml and
+# enables/disables GitHub native auto-merge accordingly. All logic lives
+# here + .github/scripts/merge_gate.py; consumer repos carry only a thin
+# caller and their policy file, so fixes propagate from this repo.
+#
+# Never bypasses branch protection: "auto" only *enables* auto-merge, and
+# GitHub still waits for the repo's required checks to go green.
+
+name: merge-gate (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      policy_path:
+        description: Path to the merge policy in the consumer repo
+        type: string
+        default: .github/merge-policy.yml
+
+jobs:
+  gate:
+    name: merge-gate
+    # Same-repo, non-draft, open PRs only. Fork PRs get nothing.
+    if: >-
+      github.event.pull_request.state == 'open' &&
+      github.event.pull_request.draft == false &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write        # auto-merge / direct merge
+      pull-requests: write   # labels, comments
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+      BASE_REF: ${{ github.event.pull_request.base.ref }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      POLICY_PATH: ${{ inputs.policy_path }}
+    steps:
+      - name: Check out gate tooling (marketplace)
+        uses: actions/checkout@v4
+        with:
+          repository: playerjohnson/claude-portfolio-marketplace
+          ref: main
+          path: gate
+
+      - name: Gather PR context
+        run: |
+          gh pr view "$PR" -R "$REPO" \
+            --json number,isDraft,labels,additions,deletions,changedFiles,headRefName,state \
+            > pr.json
+
+          # --paginate emits one JSON array per page; -s 'add' flattens.
+          gh api "repos/$REPO/pulls/$PR/files" --paginate | jq -s 'add // []' > files.json
+          gh api "repos/$REPO/pulls/$PR/reviews" --paginate | jq -s 'add // []' > reviews.json
+
+          # Policy from the BASE ref only — a PR must never classify itself
+          # with a policy file it modified. (.github/ changes are hard-human
+          # anyway; this is defence in depth.)
+          if ! gh api "repos/$REPO/contents/$POLICY_PATH?ref=$BASE_REF" \
+               --jq .content | base64 -d > policy.yml 2>/dev/null; then
+            rm -f policy.yml
+            echo "::warning::no $POLICY_PATH on $BASE_REF — defaulting to human"
+          fi
+
+      - name: Evaluate and actuate
+        id: gate
+        run: python3 gate/.github/scripts/merge_gate.py
